@@ -1,6 +1,5 @@
 
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { Play, Pause, Square, Clock } from "lucide-react";
 
 function StudyTimer({ onStop }) {
@@ -10,18 +9,6 @@ function StudyTimer({ onStop }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
-    const API = "http://localhost:5000/api/progress/session";
-
-    const getConfig = () => {
-        const token = localStorage.getItem("smartstudyToken");
-
-        return {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-        };
-    };
-
     useEffect(() => {
         if (status !== "running" || !segmentStart) return;
 
@@ -30,7 +17,7 @@ function StudyTimer({ onStop }) {
                 (Date.now() - segmentStart) / 1000
             );
 
-            setElapsed((previous) => previous + currentSegment);
+            setElapsed(previous => previous + currentSegment);
             setSegmentStart(Date.now());
         }, 1000);
 
@@ -43,96 +30,74 @@ function StudyTimer({ onStop }) {
         const secs = seconds % 60;
 
         return [hours, minutes, secs]
-            .map((value) => String(value).padStart(2, "0"))
+            .map(value => String(value).padStart(2, "0"))
             .join(":");
     };
 
-    const startTimer = async () => {
-        setBusy(true);
+    const startTimer = () => {
         setError("");
-
-        try {
-            await axios.post(`${API}/start`, {}, getConfig());
-
-            setElapsed(0);
-            setSegmentStart(Date.now());
-            setStatus("running");
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                "Could not start the study timer."
-            );
-        } finally {
-            setBusy(false);
-        }
+        setElapsed(0);
+        setSegmentStart(Date.now());
+        setStatus("running");
     };
 
-    const pauseTimer = async () => {
-        setBusy(true);
-        setError("");
-
-        try {
-            await axios.post(`${API}/pause`, {}, getConfig());
-
-            if (segmentStart) {
-                setElapsed((previous) =>
-                    previous + Math.floor(
-                        (Date.now() - segmentStart) / 1000
-                    )
-                );
-            }
-
-            setSegmentStart(null);
-            setStatus("paused");
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                "Could not pause the timer."
+    const pauseTimer = () => {
+        if (segmentStart) {
+            setElapsed(previous =>
+                previous + Math.floor((Date.now() - segmentStart) / 1000)
             );
-        } finally {
-            setBusy(false);
         }
+
+        setSegmentStart(null);
+        setStatus("paused");
     };
 
-    const resumeTimer = async () => {
-        setBusy(true);
-        setError("");
-
-        try {
-            await axios.post(`${API}/resume`, {}, getConfig());
-
-            setSegmentStart(Date.now());
-            setStatus("running");
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                "Could not resume the timer."
-            );
-        } finally {
-            setBusy(false);
-        }
+    const resumeTimer = () => {
+        setSegmentStart(Date.now());
+        setStatus("running");
     };
 
-    const stopTimer = async () => {
-        setBusy(true);
-        setError("");
+    const stopTimer = () => {
+        const finalElapsed = elapsed + (
+            segmentStart
+                ? Math.floor((Date.now() - segmentStart) / 1000)
+                : 0
+        );
 
-        try {
-            await axios.post(`${API}/stop`, {}, getConfig());
+        const previousTime = Number(
+            localStorage.getItem("demoStudyTime") || 0
+        );
 
-            setStatus("idle");
-            setElapsed(0);
-            setSegmentStart(null);
+        localStorage.setItem(
+            "demoStudyTime",
+            String(previousTime + finalElapsed)
+        );
 
-            if (onStop) onStop();
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                "Could not stop the timer."
-            );
-        } finally {
-            setBusy(false);
-        }
+        const sessions = Number(
+            localStorage.getItem("demoSessions") || 0
+        );
+
+        localStorage.setItem("demoSessions", String(sessions + 1));
+
+        const activity = JSON.parse(
+            localStorage.getItem("demoActivity") || "[]"
+        );
+
+        activity.push({
+            id: Date.now(),
+            title: "Study Session",
+            type: "Study Timer",
+            createdAt: new Date().toISOString(),
+            date: new Date().toISOString().split("T")[0]
+        });
+
+        localStorage.setItem("demoActivity", JSON.stringify(activity));
+
+        setStatus("idle");
+        setElapsed(0);
+        setSegmentStart(null);
+
+        if (onStop) onStop();
     };
 
     return (
@@ -144,14 +109,16 @@ function StudyTimer({ onStop }) {
 
                 <div>
                     <h2>Study Timer</h2>
-                    <p>
-                        Track your focused study time.
-                    </p>
+                    <p>Track your focused study time.</p>
                 </div>
             </div>
 
             <div className="study-timer-display">
-                {formatTime(elapsed)}
+                {formatTime(elapsed + (
+                    status === "running" && segmentStart
+                        ? Math.floor((Date.now() - segmentStart) / 1000)
+                        : 0
+                ))}
             </div>
 
             <div className="study-timer-status">
@@ -217,11 +184,7 @@ function StudyTimer({ onStop }) {
                 )}
             </div>
 
-            {busy && <p className="timer-message">Please wait...</p>}
-
-            {error && (
-                <p className="timer-error">{error}</p>
-            )}
+            {error && <p className="timer-error">{error}</p>}
         </div>
     );
 }

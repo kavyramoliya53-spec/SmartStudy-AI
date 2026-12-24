@@ -1,40 +1,58 @@
 
-const API_URL = "http://localhost:5000/api/auth";
+const DEMO_TOKEN = "smartstudy-demo-token";
+
+const getSavedUser = () => {
+    const user = localStorage.getItem("smartstudyUser");
+    return user ? JSON.parse(user) : null;
+};
+
+const saveUser = (user) => {
+    localStorage.setItem("smartstudyUser", JSON.stringify(user));
+    localStorage.setItem("smartstudyToken", DEMO_TOKEN);
+};
 
 export const signupUser = async (userData) => {
-    const response = await fetch(`${API_URL}/signup`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(userData)
-    });
+    const user = {
+        _id: "demo-" + Date.now(),
+        name: userData.name || "Demo Student",
+        email: userData.email,
+        createdAt: new Date().toISOString()
+    };
 
-    const data = await response.json();
+    saveUser(user);
 
-    if (!response.ok) {
-        throw new Error(data.message || "Signup failed");
-    }
-
-    return data;
+    return {
+        success: true,
+        message: "Demo account created successfully",
+        user,
+        token: DEMO_TOKEN
+    };
 };
 
 export const loginUser = async (loginData) => {
-    const response = await fetch(`${API_URL}/login`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(loginData)
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "Login failed");
+    if (!loginData.email || !loginData.password) {
+        throw new Error("Email and password are required");
     }
 
-    return data;
+    let user = getSavedUser();
+
+    if (!user || user.email !== loginData.email) {
+        user = {
+            _id: "demo-" + Date.now(),
+            name: loginData.email.split("@")[0],
+            email: loginData.email,
+            createdAt: new Date().toISOString()
+        };
+    }
+
+    saveUser(user);
+
+    return {
+        success: true,
+        message: "Demo login successful",
+        user,
+        token: DEMO_TOKEN
+    };
 };
 
 export const logoutUser = () => {
@@ -43,44 +61,35 @@ export const logoutUser = () => {
 };
 
 export const getUserProfile = async () => {
-    const token = localStorage.getItem("smartstudyToken");
+    const user = getSavedUser();
 
-    const response = await fetch(`${API_URL}/me`, {
-        method: "GET",
-        headers: {
-            Authorization: `Bearer ${token}`
-        }
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch profile");
+    if (!user) {
+        throw new Error("Please login first");
     }
 
-    return data;
+    return {
+        success: true,
+        user
+    };
 };
 
-
 export const updateUserProfile = async (name) => {
-    const token = localStorage.getItem("smartstudyToken");
+    const user = getSavedUser();
 
-    const response = await fetch(`${API_URL}/profile`, {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ name })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "Profile update failed");
+    if (!user) {
+        throw new Error("Please login first");
     }
 
-    localStorage.setItem("smartstudyUser", JSON.stringify(data.user));
+    const updatedUser = {
+        ...user,
+        name
+    };
 
-    return data;
+    saveUser(updatedUser);
+
+    return {
+        success: true,
+        message: "Profile updated successfully",
+        user: updatedUser
+    };
 };

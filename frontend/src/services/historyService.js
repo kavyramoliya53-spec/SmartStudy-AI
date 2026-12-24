@@ -1,67 +1,46 @@
 
-const API_URL = "http://localhost:5000/api/history";
+const STORAGE_KEY = "demoStudyHistory";
 
-const getAuthHeaders = () => {
-    const token = localStorage.getItem("smartstudyToken");
+const getHistory = () => {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+};
 
-    return {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
-    };
+const saveHistory = (history) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
 };
 
 export const getStudyHistory = async () => {
-    const response = await fetch(API_URL, {
-        method: "GET",
-        headers: getAuthHeaders()
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch history");
-    }
-
-    return data.history;
+    return getHistory();
 };
 
 export const deleteStudyHistory = async (id) => {
-    const response = await fetch(`${API_URL}/${id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders()
-    });
+    const history = getHistory();
 
-    const data = await response.json();
+    const updatedHistory = history.filter(
+        item => String(item._id || item.id) !== String(id)
+    );
 
-    if (!response.ok) {
-        throw new Error(data.message || "Failed to delete history");
-    }
+    saveHistory(updatedHistory);
 
-    return data;
+    return {
+        success: true,
+        message: "History deleted successfully"
+    };
 };
 
-
 export const saveStudyHistory = async (title, type, content) => {
-    const token = localStorage.getItem("smartstudyToken");
+    const history = getHistory();
 
-    const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-            title,
-            type,
-            content
-        })
-    });
+    const newHistory = {
+        _id: String(Date.now()),
+        title,
+        type,
+        content,
+        createdAt: new Date().toISOString()
+    };
 
-    const data = await response.json();
+    history.unshift(newHistory);
+    saveHistory(history);
 
-    if (!response.ok) {
-        throw new Error(data.message || "Failed to save history");
-    }
-
-    return data.history;
+    return newHistory;
 };

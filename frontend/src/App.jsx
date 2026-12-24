@@ -55,7 +55,7 @@ const handleSend = async () => {
     try {
         const data = await sendMessage(userMessage);
 
-        const aiReply = data.reply;
+        const aiReply = data.response || data.reply || "No response received.";
 
         setMessages(prev => [
             ...prev,

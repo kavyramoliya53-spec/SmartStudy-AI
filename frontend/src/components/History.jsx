@@ -55,13 +55,17 @@ function History() {
         try {
             await deleteStudyHistory(id);
 
-            setHistory((previous) =>
-                previous.filter((item) => item._id !== id)
-            );
+            
+setHistory((previous) =>
+    previous.filter(
+        (item) => String(item._id || item.id) !== String(id)
+    )
+);
 
-            if (selectedItem?._id === id) {
-                setSelectedItem(null);
-            }
+if (String(selectedItem?._id || selectedItem?.id) === String(id)) {
+    setSelectedItem(null);
+}
+
         } catch (err) {
             alert(err.message || "Unable to delete history.");
         }
@@ -79,16 +83,18 @@ function History() {
         return icons[type] || FileText;
     };
 
-    const filteredHistory = history.filter((item) => {
-        const matchesSearch = item.title
-            .toLowerCase()
-            .includes(searchText.toLowerCase());
+    
+const filteredHistory = history.filter((item) => {
+    const matchesSearch = (item.title || "")
+        .toLowerCase()
+        .includes(searchText.toLowerCase());
 
-        const matchesType =
-            selectedType === "all" || item.type === selectedType;
+    const matchesType =
+        selectedType === "all" || item.type === selectedType;
 
-        return matchesSearch && matchesType;
-    });
+    return matchesSearch && matchesType;
+});
+
 
     const formatDate = (date) => {
         return new Date(date).toLocaleString("en-IN", {

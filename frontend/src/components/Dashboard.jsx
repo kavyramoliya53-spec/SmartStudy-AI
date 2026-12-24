@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 import { useEffect, useState } from "react";
-import axios from "axios";
 import StudyTimer from "./StudyTimer";
 import "./StudyTimer.css";
 import "../App.css";
@@ -44,32 +43,50 @@ const features = [
     }
 ];
 
+const getDemoDashboard = () => {
+    const today = new Date();
+
+    const studyTime = Number(
+        localStorage.getItem("demoStudyTime") || 0
+    );
+
+    const activity = JSON.parse(
+        localStorage.getItem("demoActivity") || "[]"
+    );
+
+    const studyActivity = Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(today);
+        date.setDate(today.getDate() - (6 - index));
+
+        const dateString = date.toISOString().split("T")[0];
+
+        return {
+            date: dateString,
+            count: activity.filter(
+                item => item.date === dateString
+            ).length
+        };
+    });
+
+    return {
+        studyTimeSeconds: studyTime,
+        totalStudySessions: Number(localStorage.getItem("demoSessions") || 0),
+        totalNotes: Number(localStorage.getItem("demoNotes") || 0),
+        totalQuizzes: Number(localStorage.getItem("demoQuizzes") || 0),
+        totalChats: Number(localStorage.getItem("demoChats") || 0),
+        totalFlashcards: Number(localStorage.getItem("demoFlashcards") || 0),
+        studyActivity,
+        recentActivity: activity.slice(-5).reverse()
+    };
+};
+
 function Dashboard({ setActivePage }) {
     const [dashboard, setDashboard] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
 
-    const fetchDashboard = async () => {
-        try {
-            const token = localStorage.getItem("smartstudyToken");
-
-            const response = await axios.get(
-                "http://localhost:5000/api/progress",
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            setDashboard(response.data.dashboard);
-            setError("");
-        } catch (err) {
-            console.error("Dashboard Error:", err);
-            setError("Unable to load dashboard data.");
-        } finally {
-            setLoading(false);
-        }
+    const fetchDashboard = () => {
+        setDashboard(getDemoDashboard());
+        setLoading(false);
     };
 
     useEffect(() => {
@@ -87,7 +104,7 @@ function Dashboard({ setActivePage }) {
     const weeklyActivity = dashboard?.studyActivity || [];
 
     const maxActivity = Math.max(
-        ...weeklyActivity.map((day) => day.count || 0),
+        ...weeklyActivity.map(day => day.count || 0),
         1
     );
 
@@ -107,7 +124,6 @@ function Dashboard({ setActivePage }) {
     return (
         <div className="dashboard-content">
 
-            {/* Welcome Section */}
             <div className="welcome-section">
                 <div>
                     <span className="welcome-tag">
@@ -128,10 +144,8 @@ function Dashboard({ setActivePage }) {
                 </div>
             </div>
 
-            {/* Study Timer */}
             <StudyTimer onStop={fetchDashboard} />
 
-            {/* Statistics */}
             <div className="stats-grid">
 
                 <div className="stat-card">
@@ -152,7 +166,7 @@ function Dashboard({ setActivePage }) {
                     <div className="stat-icon orange"><Brain /></div>
                     <span>Quizzes Created</span>
                     <h2>{loading ? "..." : dashboard?.totalQuizzes ?? 0}</h2>
-                    <small>AI generated quizzes</small>
+                    <small>Demo quizzes generated</small>
                 </div>
 
                 <div className="stat-card">
@@ -166,19 +180,18 @@ function Dashboard({ setActivePage }) {
                     <div className="stat-icon purple"><MessageCircle /></div>
                     <span>AI Chats</span>
                     <h2>{loading ? "..." : dashboard?.totalChats ?? 0}</h2>
-                    <small>Saved conversations</small>
+                    <small>Demo conversations</small>
                 </div>
 
                 <div className="stat-card">
                     <div className="stat-icon green"><Layers /></div>
                     <span>Flashcards Created</span>
                     <h2>{loading ? "..." : dashboard?.totalFlashcards ?? 0}</h2>
-                    <small>Your saved flashcard sets</small>
+                    <small>Demo flashcard sets</small>
                 </div>
 
             </div>
 
-            {/* Weekly Activity Chart */}
             <div className="weekly-activity-section">
 
                 <div className="section-heading">
@@ -196,7 +209,7 @@ function Dashboard({ setActivePage }) {
                 ) : (
                     <div className="weekly-chart">
 
-                        {weeklyActivity.map((day) => {
+                        {weeklyActivity.map(day => {
                             const count = day.count || 0;
                             const height = count > 0
                                 ? Math.max((count / maxActivity) * 100, 8)
@@ -204,10 +217,7 @@ function Dashboard({ setActivePage }) {
 
                             return (
                                 <div className="weekly-chart-column" key={day.date}>
-
-                                    <span className="weekly-chart-count">
-                                        {count}
-                                    </span>
+                                    <span className="weekly-chart-count">{count}</span>
 
                                     <div className="weekly-chart-bar-area">
                                         <div
@@ -220,20 +230,14 @@ function Dashboard({ setActivePage }) {
                                     <span className="weekly-chart-day">
                                         {getDayName(day.date)}
                                     </span>
-
                                 </div>
                             );
                         })}
-
-                        {weeklyActivity.length === 0 && (
-                            <p>No weekly activity data available.</p>
-                        )}
 
                     </div>
                 )}
             </div>
 
-            {/* AI Study Tools */}
             <div className="section-heading">
                 <div>
                     <h2>AI Study Tools</h2>
@@ -242,37 +246,28 @@ function Dashboard({ setActivePage }) {
             </div>
 
             <div className="features-grid">
-
-                {features.map((feature) => {
+                {features.map(feature => {
                     const Icon = feature.icon;
 
                     return (
                         <div className="feature-card" key={feature.title}>
-
                             <div className={`feature-icon ${feature.color}`}>
                                 <Icon size={24} />
                             </div>
 
                             <h3>{feature.title}</h3>
-
                             <p>{feature.description}</p>
 
-                            <button
-                                onClick={() => setActivePage(feature.title)}
-                            >
+                            <button onClick={() => setActivePage(feature.title)}>
                                 Get Started
                                 <ArrowRight size={16} />
                             </button>
-
                         </div>
                     );
                 })}
-
             </div>
 
-            {/* Recent Activity */}
             <div className="activity-section">
-
                 <div className="section-heading">
                     <div>
                         <h2>Recent Activity</h2>
@@ -280,15 +275,10 @@ function Dashboard({ setActivePage }) {
                     </div>
                 </div>
 
-                {loading ? (
-                    <p>Loading activities...</p>
-                ) : error ? (
-                    <p>{error}</p>
-                ) : dashboard?.recentActivity?.length > 0 ? (
+                {dashboard?.recentActivity?.length > 0 ? (
                     <div className="recent-activity-list">
-                        {dashboard.recentActivity.map((activity) => (
-                            <div className="activity-item" key={activity.id}>
-
+                        {dashboard.recentActivity.map((activity, index) => (
+                            <div className="activity-item" key={activity.id || index}>
                                 <div className="activity-icon">
                                     <BookOpen size={20} />
                                 </div>
@@ -300,7 +290,6 @@ function Dashboard({ setActivePage }) {
                                         {new Date(activity.createdAt).toLocaleString()}
                                     </p>
                                 </div>
-
                             </div>
                         ))}
                     </div>
@@ -313,7 +302,6 @@ function Dashboard({ setActivePage }) {
                         </p>
                     </div>
                 )}
-
             </div>
 
         </div>
